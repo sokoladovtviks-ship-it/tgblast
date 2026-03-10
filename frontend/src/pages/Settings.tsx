@@ -1,15 +1,149 @@
 import { useState } from 'react';
-import { Settings as SettingsIcon, Key, Server, Bell, Eye, EyeOff, Check } from 'lucide-react';
+import {
+  Settings as SettingsIcon, Key, Server, Bell, Eye, EyeOff,
+  Check, Zap, ChevronDown, Loader2, AlertCircle, CheckCircle2
+} from 'lucide-react';
 import { useAppStore } from '../store/appStore';
+import { settingsApi } from '../api/client';
+
+// ─── AI Provider Presets ──────────────────────────────────────────────────────
+interface ProviderPreset {
+  id: string;
+  name: string;
+  baseUrl: string;
+  models: string[];
+  keyPlaceholder: string;
+  keyHint: string;
+  keyLink?: string;
+}
+
+const AI_PROVIDERS: ProviderPreset[] = [
+  {
+    id: 'openai',
+    name: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    models: ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo'],
+    keyPlaceholder: 'sk-...',
+    keyHint: 'Получите ключ на platform.openai.com',
+    keyLink: 'https://platform.openai.com/api-keys',
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com/v1',
+    models: ['deepseek-chat', 'deepseek-reasoner'],
+    keyPlaceholder: 'sk-...',
+    keyHint: 'Получите ключ на platform.deepseek.com',
+    keyLink: 'https://platform.deepseek.com/api_keys',
+  },
+  {
+    id: 'groq',
+    name: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768', 'gemma2-9b-it'],
+    keyPlaceholder: 'gsk_...',
+    keyHint: 'Получите ключ на console.groq.com',
+    keyLink: 'https://console.groq.com/keys',
+  },
+  {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    models: ['openai/gpt-4o-mini', 'anthropic/claude-3.5-haiku', 'google/gemini-flash-1.5', 'meta-llama/llama-3.3-70b-instruct'],
+    keyPlaceholder: 'sk-or-...',
+    keyHint: 'Получите ключ на openrouter.ai',
+    keyLink: 'https://openrouter.ai/keys',
+  },
+  {
+    id: 'together',
+    name: 'Together AI',
+    baseUrl: 'https://api.together.xyz/v1',
+    models: ['meta-llama/Llama-3.3-70B-Instruct-Turbo', 'mistralai/Mixtral-8x7B-Instruct-v0.1', 'Qwen/Qwen2.5-72B-Instruct-Turbo'],
+    keyPlaceholder: 'your-api-key',
+    keyHint: 'Получите ключ на api.together.ai',
+    keyLink: 'https://api.together.ai/settings/api-keys',
+  },
+  {
+    id: 'ollama',
+    name: 'Ollama (локальный)',
+    baseUrl: 'http://localhost:11434/v1',
+    models: ['llama3.2', 'mistral', 'qwen2.5', 'gemma2'],
+    keyPlaceholder: 'ollama',
+    keyHint: 'Для Ollama ключ не нужен, введите любое значение',
+    keyLink: 'https://ollama.ai',
+  },
+  {
+    id: 'custom',
+    name: 'Свой API',
+    baseUrl: '',
+    models: [],
+    keyPlaceholder: 'your-api-key',
+    keyHint: 'Любой OpenAI-совместимый эндпоинт',
+  },
+];
+
+type TestStatus = 'idle' | 'loading' | 'success' | 'error';
 
 export default function Settings() {
-  const { settings, updateSettings } = useAppStore();
+  const { settings, updateSettings, saveSettings } = useAppStore();
   const [showKey, setShowKey] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [providerOpen, setProviderOpen] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
+  const [customModel, setCustomModel] = useState('');
+  const [testStatus, setTestStatus] = useState<TestStatus>('idle');
+  const [testMessage, setTestMessage] = useState('');
 
-  const handleSave = () => {
+  const currentProvider =
+    AI_PROVIDERS.find(p => p.baseUrl !== '' && p.baseUrl === settings.openaiBaseUrl) ??
+    AI_PROVIDERS[AI_PROVIDERS.length - 1];
+
+  const handleSelectProvider = (provider: ProviderPreset) => {
+    const updates: Partial<typeof settings> = { openaiBaseUrl: provider.baseUrl };
+    if (provider.models.length > 0) updates.defaultModel = provider.models[0];
+    updateSettings(updates);
+    setProviderOpen(false);
+  };
+
+  const handleSelectModel = (model: string) => {
+    updateSettings({ defaultModel: model });
+    setModelOpen(false);
+  };
+
+  const handleSave = async () => {
+    await saveSettings({
+      openaiApiKey: settings.openaiApiKey,
+      openaiBaseUrl: settings.openaiBaseUrl,
+      defaultModel: settings.defaultModel,
+      backendUrl: settings.backendUrl,
+      notificationsEnabled: settings.notificationsEnabled,
+      autoStartBackend: settings.autoStartBackend,
+    });
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+  };
+
+  const handleTestApi = async () => {
+    setTestStatus('loading');
+    setTestMessage('');
+    try {
+      const result = await settingsApi.testAi({
+        api_key: settings.openaiApiKey,
+        base_url: settings.openaiBaseUrl,
+        model: settings.defaultModel,
+      });
+      if (result.success) {
+        setTestStatus('success');
+        setTestMessage(result.message || 'Соединение успешно! Модель отвечает.');
+      } else {
+        setTestStatus('error');
+        setTestMessage(result.error || 'Ошибка соединения');
+      }
+    } catch (e: any) {
+      setTestStatus('error');
+      setTestMessage(e.message || 'Не удалось подключиться к бэкенду');
+    }
+    setTimeout(() => setTestStatus('idle'), 8000);
   };
 
   return (
@@ -20,20 +154,59 @@ export default function Settings() {
       </div>
 
       <div className="max-w-2xl space-y-5">
-        {/* AI / OpenAI */}
+
+        {/* AI Provider */}
         <div className="od-card">
           <div className="od-section-title">
             <Key size={15} className="text-od-yellow" />
-            OpenAI / AI API
+            AI Провайдер
           </div>
-          <div className="space-y-3">
+
+          <div className="space-y-4">
+            {/* Provider selector */}
+            <div>
+              <label className="od-label">Провайдер</label>
+              <div className="relative">
+                <button
+                  type="button"
+                  className="od-input flex items-center justify-between w-full text-left"
+                  onClick={() => { setProviderOpen(v => !v); setModelOpen(false); }}
+                >
+                  <span className="flex items-center gap-2">
+                    <Zap size={13} className="text-od-yellow" />
+                    {currentProvider.name}
+                  </span>
+                  <ChevronDown size={14} className={`text-od-text2 transition-transform ${providerOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {providerOpen && (
+                  <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-od-bg3 border border-od-border rounded-lg shadow-xl overflow-hidden">
+                    {AI_PROVIDERS.map(p => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`w-full text-left px-4 py-2.5 text-sm hover:bg-od-bg4 transition-colors flex items-center gap-2 ${currentProvider.id === p.id ? 'text-od-blue' : 'text-od-text'}`}
+                        onClick={() => handleSelectProvider(p)}
+                      >
+                        {currentProvider.id === p.id ? <Check size={12} /> : <span className="w-3" />}
+                        {p.name}
+                        {p.id === 'ollama' && (
+                          <span className="ml-auto text-xs text-od-text2 bg-od-bg px-1.5 py-0.5 rounded">local</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* API Key */}
             <div>
               <label className="od-label">API Ключ</label>
               <div className="relative">
                 <input
                   className="od-input pr-10"
                   type={showKey ? 'text' : 'password'}
-                  placeholder="sk-..."
+                  placeholder={currentProvider.keyPlaceholder}
                   value={settings.openaiApiKey}
                   onChange={e => updateSettings({ openaiApiKey: e.target.value })}
                 />
@@ -46,32 +219,107 @@ export default function Settings() {
                 </button>
               </div>
               <p className="text-xs text-od-text2 mt-1">
-                Получите ключ на <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer" className="text-od-blue hover:underline">platform.openai.com</a>
+                {currentProvider.keyHint}
+                {currentProvider.keyLink && (
+                  <> — <a href={currentProvider.keyLink} target="_blank" rel="noreferrer" className="text-od-blue hover:underline">получить ключ</a></>
+                )}
               </p>
             </div>
+
+            {/* Base URL */}
             <div>
-              <label className="od-label">Base URL (для совместимых API)</label>
+              <label className="od-label">Base URL</label>
               <input
                 className="od-input font-mono text-xs"
                 placeholder="https://api.openai.com/v1"
                 value={settings.openaiBaseUrl}
                 onChange={e => updateSettings({ openaiBaseUrl: e.target.value })}
               />
-              <p className="text-xs text-od-text2 mt-1">Оставьте стандартным для OpenAI. Измените для совместимых API (Anthropic, локальные модели)</p>
+              <p className="text-xs text-od-text2 mt-1">
+                Любой OpenAI-совместимый эндпоинт — OpenAI, DeepSeek, Groq, OpenRouter, Ollama и др.
+              </p>
             </div>
+
+            {/* Model selector */}
             <div>
               <label className="od-label">Модель по умолчанию</label>
-              <select
-                className="od-input"
-                value={settings.defaultModel}
-                onChange={e => updateSettings({ defaultModel: e.target.value })}
+              {currentProvider.models.length > 0 ? (
+                <div className="relative">
+                  <button
+                    type="button"
+                    className="od-input flex items-center justify-between w-full text-left font-mono text-xs"
+                    onClick={() => { setModelOpen(v => !v); setProviderOpen(false); }}
+                  >
+                    <span>{settings.defaultModel || currentProvider.models[0]}</span>
+                    <ChevronDown size={14} className={`text-od-text2 transition-transform ${modelOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {modelOpen && (
+                    <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-od-bg3 border border-od-border rounded-lg shadow-xl overflow-hidden">
+                      {currentProvider.models.map(m => (
+                        <button
+                          key={m}
+                          type="button"
+                          className={`w-full text-left px-4 py-2.5 text-xs font-mono hover:bg-od-bg4 transition-colors flex items-center gap-2 ${settings.defaultModel === m ? 'text-od-blue' : 'text-od-text'}`}
+                          onClick={() => handleSelectModel(m)}
+                        >
+                          {settings.defaultModel === m ? <Check size={11} /> : <span className="w-3" />}
+                          {m}
+                        </button>
+                      ))}
+                      <div className="border-t border-od-border px-3 py-2">
+                        <input
+                          className="od-input text-xs font-mono py-1.5"
+                          placeholder="Ввести название модели вручную..."
+                          value={customModel}
+                          onChange={e => setCustomModel(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && customModel.trim()) {
+                              handleSelectModel(customModel.trim());
+                              setCustomModel('');
+                            }
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <input
+                  className="od-input font-mono text-xs"
+                  placeholder="gpt-4o-mini"
+                  value={settings.defaultModel}
+                  onChange={e => updateSettings({ defaultModel: e.target.value })}
+                />
+              )}
+            </div>
+
+            {/* Test connection */}
+            <div className="pt-1">
+              <button
+                type="button"
+                className="od-btn-secondary flex items-center gap-2"
+                onClick={handleTestApi}
+                disabled={testStatus === 'loading' || !settings.openaiApiKey}
               >
-                <option value="gpt-4o-mini">GPT-4o Mini (быстрый, дешёвый)</option>
-                <option value="gpt-4o">GPT-4o (лучшее качество)</option>
-                <option value="gpt-4-turbo">GPT-4 Turbo</option>
-                <option value="gpt-3.5-turbo">GPT-3.5 Turbo (самый дешёвый)</option>
-                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-              </select>
+                {testStatus === 'loading' ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : testStatus === 'success' ? (
+                  <CheckCircle2 size={14} className="text-od-green" />
+                ) : testStatus === 'error' ? (
+                  <AlertCircle size={14} className="text-od-red" />
+                ) : (
+                  <Zap size={14} />
+                )}
+                Тест соединения
+              </button>
+              {testMessage && (
+                <p className={`text-xs mt-2 ${testStatus === 'success' ? 'text-od-green' : 'text-od-red'}`}>
+                  {testMessage}
+                </p>
+              )}
+              {!settings.openaiApiKey && (
+                <p className="text-xs text-od-text2 mt-1">Введите API ключ для тестирования</p>
+              )}
             </div>
           </div>
         </div>
@@ -138,11 +386,11 @@ export default function Settings() {
           <div className="space-y-1.5 text-sm">
             <div className="flex justify-between">
               <span className="text-od-text2">Версия</span>
-              <span className="text-od-text font-mono">1.0.0</span>
+              <span className="text-od-text font-mono">1.1.0</span>
             </div>
             <div className="flex justify-between">
               <span className="text-od-text2">Telegram API</span>
-              <span className="text-od-text font-mono">Telethon 1.36</span>
+              <span className="text-od-text font-mono">Telethon 1.42</span>
             </div>
             <div className="flex justify-between">
               <span className="text-od-text2">Python бэкенд</span>
@@ -151,6 +399,10 @@ export default function Settings() {
             <div className="flex justify-between">
               <span className="text-od-text2">Frontend</span>
               <span className="text-od-text font-mono">Electron + React</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-od-text2">AI провайдеры</span>
+              <span className="text-od-text font-mono">OpenAI-compatible</span>
             </div>
           </div>
         </div>

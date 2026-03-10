@@ -108,6 +108,8 @@ export const settingsApi = {
   update: (settings: Record<string, string>) =>
     request<any>('PUT', '/settings/', { settings }),
   stats: () => request<any>('GET', '/settings/stats'),
+  testAi: (data: { api_key: string; base_url: string; model: string }) =>
+    request<any>('POST', '/settings/test-ai', data),
 };
 
 // ─── Health ───────────────────────────────────────────────────────────────────

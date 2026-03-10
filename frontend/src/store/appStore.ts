@@ -404,6 +404,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       defaultModel: 'default_model',
       backendUrl: 'backend_url',
       notificationsEnabled: 'notifications_enabled',
+      autoStartBackend: 'auto_start_backend',
     };
     const payload: Record<string, string> = {};
     for (const [k, v] of Object.entries(updates)) {
