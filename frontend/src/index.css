@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root { height: 100%; width: 100%; overflow: hidden; }
+  body {
+    background-color: #21252b;
+    color: #abb2bf;
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #21252b; }
+  ::-webkit-scrollbar-thumb { background: #3e4451; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #636d83; }
+  ::selection { background: rgba(97,175,239,0.3); color: #d7dae0; }
+  input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0px 1000px #2c313a inset;
+    -webkit-text-fill-color: #abb2bf;
+    caret-color: #abb2bf;
+  }
+}
+
+@layer components {
+  .od-input {
+    @apply w-full bg-od-bg3 border border-od-border rounded-md px-3 py-2 text-od-text text-sm
+           placeholder-od-text2 outline-none transition-all duration-150
+           focus:border-od-blue focus:ring-1 focus:ring-od-blue/30;
+  }
+  .od-btn {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium
+           transition-all duration-150 cursor-pointer outline-none select-none
+           disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .od-btn-primary   { @apply od-btn bg-od-blue text-od-bg hover:bg-od-blue/90 active:scale-95; }
+  .od-btn-secondary { @apply od-btn bg-od-bg4 text-od-text border border-od-border hover:bg-od-bg4/80 active:scale-95; }
+  .od-btn-danger    { @apply od-btn bg-od-red/20 text-od-red border border-od-red/30 hover:bg-od-red/30 active:scale-95; }
+  .od-btn-success   { @apply od-btn bg-od-green/20 text-od-green border border-od-green/30 hover:bg-od-green/30 active:scale-95; }
+  .od-btn-ghost     { @apply od-btn text-od-text2 hover:text-od-text hover:bg-od-bg4 active:scale-95; }
+  .od-card          { @apply bg-od-bg3 border border-od-border rounded-lg p-4; }
+  .od-badge         { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium; }
+  .od-textarea      { @apply od-input resize-none; }
+  .od-label         { @apply block text-xs font-medium text-od-text2 uppercase tracking-wider mb-1.5; }
+  .od-section-title { @apply text-od-white font-semibold text-base mb-4 flex items-center gap-2; }
+  .od-divider       { @apply border-t border-od-border my-4; }
+  .nav-item {
+    @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-od-text2
+           cursor-pointer transition-all duration-150 hover:bg-od-bg4 hover:text-od-text select-none;
+  }
+  .nav-item.active  { @apply bg-od-blue/15 text-od-blue; border-left: 2px solid #61afef; padding-left: 10px; }
+  .status-dot       { @apply w-2 h-2 rounded-full flex-shrink-0; }
+}
+
+.drag-region  { -webkit-app-region: drag; }
+.no-drag      { -webkit-app-region: no-drag; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.page-transition { animation: fadeIn 0.15s ease-out; }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+.typing-dot { animation: blink 1.2s ease-in-out infinite; }
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
